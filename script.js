@@ -304,14 +304,14 @@ function loadFromLocalStorage() {
 
 function onDataLoaded(data, isCache) {
   // [1] 시간 동기화 (기존 로직 유지)
-  callApi('checkLastUpdate')
-  .then(function(ts) {
-      lastClientUpdateTime = ts;
-      console.log("최종 업데이트 시간 동기화 완료:", ts);
-  })
-  .catch(function(err) {
-      console.error("업데이트 체크 실패:", err);
-  });
+    callApi('checkLastUpdate')
+      .then(function(ts) {
+          lastClientUpdateTime = ts;
+          console.log("시간 동기화 완료:", ts);
+      })
+      .catch(function(e) {
+          console.log("시간 동기화 실패(무시됨)");
+      });
 
   // -----------------------------------------------------------
   // [수정] 여기가 핵심입니다! 상자(압축)를 뜯는 코드 추가
@@ -3899,7 +3899,7 @@ function loadAllData(type) {
                 console.error("데이터 로딩 실패: " + err);
                 showToast("데이터를 불러오지 못했습니다.");
             });
-        }
+}
 
 /**
  * [UI 기능] 비밀번호 입력창에서 엔터(Enter)키 누르면 로그인 실행
