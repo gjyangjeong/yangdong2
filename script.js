@@ -75,10 +75,7 @@ function decompressData(base64String) {
     return JSON.parse(data);
 }
 
-/**
- * javascript.html - Standalone GAS Client Logic
- * fetch() 대신 google.script.run을 사용하여 서버와 통신합니다.
- */
+
 // [javascript.html] 최상단 변수 선언부
   var currentUser = null;       // 사용자 로그인 정보 저장 (핵심)
   var isAdminLoggedIn = false;  // 관리자 로그인 여부
@@ -307,9 +304,14 @@ function loadFromLocalStorage() {
 
 function onDataLoaded(data, isCache) {
   // [1] 시간 동기화 (기존 로직 유지)
-  google.script.run.withSuccessHandler(function(ts){
+  callApi('checkLastUpdate')
+  .then(function(ts) {
       lastClientUpdateTime = ts;
-  }).checkLastUpdate();
+      console.log("최종 업데이트 시간 동기화 완료:", ts);
+  })
+  .catch(function(err) {
+      console.error("업데이트 체크 실패:", err);
+  });
 
   // -----------------------------------------------------------
   // [수정] 여기가 핵심입니다! 상자(압축)를 뜯는 코드 추가
@@ -3446,27 +3448,34 @@ function saveVacation() {
         closeVacationModal();
         showToast("⏳ 저장 중...");
 
-        google.script.run
-            .withSuccessHandler(function(res) {
-                if (res && res.startsWith("SUCCESS")) {
-                    var count = res.split(':')[1];
-                    showCustomAlert("✅ " + count + "일 저장 완료!");
-                    loadMainData(); // 화면 갱신
-                    
-                    // 목록 창이 열려있다면 새로고침
-                    if(!document.getElementById('admin-holiday').classList.contains('hidden')) {
-                         renderAdminHolidays();
-                    }
-                } else if (res && res.startsWith("NO_CHANGE")) {
-                    showCustomAlert("⚠️ 저장된 날짜가 없습니다. (빈 날짜 없음)");
-                } else {
-                    alert(res);
+        // [수정 후] callApi 사용
+        callApi('addVacationRange', {
+            startDate: start,
+            endDate: end,
+            vacationName: name
+        })
+        .then(function(data) {
+            // 서버에서 { message: "SUCCESS..." } 형태로 응답이 옴
+            var res = data.message; 
+
+            if (res && res.startsWith("SUCCESS")) {
+                var count = res.split(':')[1];
+                showCustomAlert("✅ " + count + "일 저장 완료!");
+                loadMainData(); // 화면 갱신
+                
+                // 목록 창이 열려있다면 새로고침
+                if(!document.getElementById('admin-holiday').classList.contains('hidden')) {
+                    renderAdminHolidays();
                 }
-            })
-            .withFailureHandler(function(err) {
-                alert("오류 발생: " + err);
-            })
-            .addVacationRange(start, end, name);
+            } else if (res && res.startsWith("NO_CHANGE")) {
+                showCustomAlert("⚠️ 저장된 날짜가 없습니다. (빈 날짜 없음)");
+            } else {
+                alert(res);
+            }
+        })
+        .catch(function(err) {
+            alert("오류 발생: " + err);
+        });
     });
 }
 
@@ -3838,19 +3847,23 @@ function startAutoRefreshLoop() {
         }
 
         // 2. 서버에 시간 확인 요청
-        google.script.run
-          .withSuccessHandler(function(serverTime) {
-              // 둘 다 숫자로 바꿔서 비교 (안전장치)
-              if (Number(serverTime) > Number(lastClientUpdateTime) && lastClientUpdateTime !== "0") {
-                  console.log("♻️ 새 데이터 감지! (" + lastClientUpdateTime + " -> " + serverTime + ")");
-                  showToast("데이터가 갱신되어 새로고침합니다.");
-                  loadAllData('DAILY'); 
-              } else {
-                  // (디버깅용) 갱신 안 함 로그
-                  console.log("통과: 서버(" + serverTime + ") vs 내꺼(" + lastClientUpdateTime + ")");
-              }
-          })
-          .checkLastUpdate();
+        callApi('checkLastUpdate')
+            .then(function(serverTime) {
+                // 둘 다 숫자로 바꿔서 비교 (안전장치)
+                if (Number(serverTime) > Number(lastClientUpdateTime) && lastClientUpdateTime !== "0") {
+                    console.log("♻️ 새 데이터 감지! (" + lastClientUpdateTime + " -> " + serverTime + ")");
+                    showToast("데이터가 갱신되어 새로고침합니다.");
+                    
+                    // 데이터 갱신 요청 (이 함수도 내부적으로 callApi를 쓰도록 수정되었어야 함)
+                    loadAllData('DAILY'); 
+                } else {
+                    // (디버깅용) 갱신 안 함 로그
+                    console.log("통과: 서버(" + serverTime + ") vs 내꺼(" + lastClientUpdateTime + ")");
+                }
+            })
+            .catch(function(err) {
+                console.error("자동 갱신 체크 실패:", err);
+            });
 
     }, 60000); // 60000ms = 1분마다 실행
 }
@@ -3880,15 +3893,13 @@ function loadAllData(type) {
     
     console.log("🚀 데이터 로딩 요청 시작(자동갱신): " + type);
     
-    // google.script.run을 통해 Code.gs의 loadAllData를 실행
-    google.script.run
-        .withSuccessHandler(onDataLoaded) // 성공하면 onDataLoaded 실행
-        .withFailureHandler(function(err) {
-            console.error("데이터 로딩 실패: " + err);
-            showToast("데이터를 불러오지 못했습니다.");
-        })
-        .loadAllData(type);
-}
+    callApi('loadAllData', { forceRefreshType: type }) // 파라미터 이름 주의!
+            .then(onDataLoaded) // 성공 시 onDataLoaded 함수 실행
+            .catch(function(err) { // 실패 시 에러 처리
+                console.error("데이터 로딩 실패: " + err);
+                showToast("데이터를 불러오지 못했습니다.");
+            });
+        }
 
 /**
  * [UI 기능] 비밀번호 입력창에서 엔터(Enter)키 누르면 로그인 실행
