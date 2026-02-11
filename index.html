@@ -1,0 +1,1049 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <base target="_top">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pako/2.1.0/pako.min.js"></script>
+  </head>
+  <body>
+    <script src="script.js"></script>
+    <div id="custom-alert-overlay" class="hidden">
+      <div class="custom-alert-box">
+        <div class="alert-icon">🔔</div>
+        <p id="custom-alert-msg" style="margin-bottom: 25px; line-height: 1.5;">알림 내용</p>
+        
+        <button onclick="closeCustomAlert()" class="btn-confirm" style="padding: 10px 40px; min-width: 100px;">확인</button>
+      </div>
+    </div>
+    <div id="custom-confirm-overlay" class="hidden">
+      <div class="custom-alert-box">
+        <div class="alert-icon" style="color:#FF9800;">❓</div>
+        <p id="custom-confirm-msg">진행하시겠습니까?</p>
+        <div style="display:flex; justify-content:center; gap:10px; margin-top:20px;">
+          <button onclick="closeCustomConfirm()" class="btn-cancel" style="padding:10px 25px;">취소</button>
+          <button onclick="executeConfirm()" class="btn-confirm" style="padding:10px 25px;">확인</button>
+        </div>
+      </div>
+    </div>
+    <div id="op-edit-modal" class="hidden">
+      <div class="editor-modal-box">
+        <h3>📢 일과운영 수정 </h3>
+        <div style="margin-bottom:10px; text-align:left;">
+          <label>날짜 선택: </label>
+          <input type="date" id="op-edit-date" onchange="loadOpDataForSelectedDate()" style="padding:5px; border-radius:5px; border:1px solid #ccc;">
+        </div>
+        <div class="editor-toolbar" style="display: flex; align-items: center; gap: 5px; flex-wrap: nowrap;">
+          <button onclick="formatDoc('bold')" title="굵게"><b>B</b></button>
+          <button onclick="formatDoc('italic')" title="기울임"><i>I</i></button>
+          <button onclick="formatDoc('foreColor', 'black')" style="color:black; font-weight:normal;" title="검정글씨">A</button>
+          <button onclick="formatDoc('foreColor', 'red')" style="color:red; font-weight:normal;" title="빨간글씨">A</button>
+          <button onclick="formatDoc('foreColor', 'blue')" style="color:blue; font-weight:normal;" title="파란글씨">A</button>
+          <button onclick="formatDoc('createLink')" title="링크삽입">🔗</button>
+          <button onclick="formatDoc('removeFormat')" title="서식지우기">🧹</button>
+          
+          <select onchange="formatDoc('fontSize', this.value)" class="toolbar-select" title="글자 크기" 
+                  style="margin-left: 5px; height: 32px; padding: 0 5px; font-size: 0.85rem; width: auto; flex-shrink: 0;">
+            <option value="3" selected>보통</option>
+            <option value="1">아주 작게</option>
+            <option value="2">작게</option>
+            <option value="4">크게</option>
+            <option value="5">더 크게</option>
+            <option value="6">아주 크게</option>
+          </select>
+        </div>
+        <div id="op-editor" class="editor-content" contenteditable="true" placeholder="내용을 입력하세요..."></div>
+        <div class="modal-buttons" style="margin-top:15px;">
+          <button onclick="closeOpModal()" class="btn-cancel">취소</button>
+          <button onclick="saveOperationData()" class="btn-confirm">저장</button>
+        </div>
+      </div>
+    </div>
+    <div id="other-edit-modal" class="hidden">
+      <div class="editor-modal-box">
+        <h3>📌 기타 안내사항 수정</h3>
+        <p style="text-align:left; color:#666; font-size:0.9rem;">항상 표시되는 고정 안내사항입니다.</p>
+        <div class="editor-toolbar" style="display: flex; align-items: center; gap: 5px; flex-wrap: nowrap;">
+          <button onclick="formatOtherDoc('bold')" title="굵게"><b>B</b></button>
+          <button onclick="formatOtherDoc('italic')" title="기울임"><i>I</i></button>
+          <button onclick="formatOtherDoc('foreColor', 'black')" style="color:black; font-weight:normal;" title="검정글씨">A</button>
+          <button onclick="formatOtherDoc('foreColor', 'red')" style="color:red; font-weight:normal;" title="빨간글씨">A</button>
+          <button onclick="formatOtherDoc('foreColor', 'blue')" style="color:blue; font-weight:normal;" title="파란글씨">A</button>
+          <button onclick="formatOtherDoc('createLink')" title="링크삽입">🔗</button>
+          <button onclick="formatOtherDoc('removeFormat')" title="서식지우기">🧹</button>
+          
+          <select onchange="formatOtherDoc('fontSize', this.value)" class="toolbar-select" title="글자 크기" 
+                  style="margin-left: 5px; height: 32px; padding: 0 5px; font-size: 0.85rem; width: auto; flex-shrink: 0;">
+            <option value="3" selected>보통</option>
+            <option value="1">아주 작게</option>
+            <option value="2">작게</option>
+            <option value="4">크게</option>
+            <option value="5">더 크게</option>
+            <option value="6">아주 크게</option>
+          </select>
+        </div>
+        <div id="other-editor" class="editor-content" contenteditable="true" placeholder="내용을 입력하세요..."></div>
+        <div class="modal-buttons" style="margin-top:15px;">
+          <button onclick="closeOtherModal()" class="btn-cancel">취소</button>
+          <button onclick="saveOtherData()" class="btn-confirm">저장</button>
+        </div>
+      </div>
+    </div>
+    <div id="approval-edit-modal" class="hidden">
+      <div class="editor-modal-box">
+        <h3>📝 결재라인/위임전결규정 수정</h3>
+        <div class="editor-toolbar" style="display: flex; align-items: center; gap: 5px; flex-wrap: nowrap;">
+          <button onclick="formatApprovalDoc('bold')" title="굵게"><b>B</b></button>
+          <button onclick="formatApprovalDoc('italic')" title="기울임"><i>I</i></button>
+          <button onclick="formatApprovalDoc('foreColor', 'black')" style="color:black; font-weight:normal;" title="검정글씨">A</button>
+          <button onclick="formatApprovalDoc('foreColor', 'red')" style="color:red; font-weight:normal;" title="빨간글씨">A</button>
+          <button onclick="formatApprovalDoc('foreColor', 'blue')" style="color:blue; font-weight:normal;" title="파란글씨">A</button>
+          <button onclick="formatApprovalDoc('createLink')" title="링크삽입">🔗</button>
+          <button onclick="formatApprovalDoc('removeFormat')" title="서식지우기">🧹</button>
+          
+          <select onchange="formatApprovalDoc('fontSize', this.value)" class="toolbar-select" title="글자 크기" 
+                  style="margin-left: 5px; height: 32px; padding: 0 5px; font-size: 0.85rem; width: auto; flex-shrink: 0;">
+            <option value="3" selected>보통</option>
+            <option value="1">아주 작게</option>
+            <option value="2">작게</option>
+            <option value="4">크게</option>
+            <option value="5">더 크게</option>
+            <option value="6">아주 크게</option>
+          </select>
+        </div>
+        <div id="approval-editor" class="editor-content" contenteditable="true" placeholder="내용을 입력하세요..."></div>
+        <div class="modal-buttons" style="margin-top:15px;">
+          <button onclick="closeApprovalModal()" class="btn-cancel">취소</button>
+          <button onclick="saveApprovalData()" class="btn-confirm">저장</button>
+        </div>
+      </div>
+    </div>
+    <div id="timetable-edit-modal" class="hidden">
+      <div class="editor-modal-box" style="width: 85%; max-width: 1400px;">
+        <h3>🕘 일과 시간표 수정</h3>
+        <p style="text-align:left; color:#666; font-size:0.9rem;">모든 셀(헤더 포함)을 직접 수정할 수 있습니다.</p>
+        <div style="overflow-x:auto; max-height: 60vh; width:100%;">
+            <table class="styled-table" id="timetable-editor-table"><thead></thead><tbody></tbody></table>
+        </div>
+        <div class="modal-buttons" style="margin-top:20px;">
+          <button onclick="closeTimeTableEditor()" class="btn-cancel">취소</button>
+          <button onclick="saveTimeTableData()" class="btn-confirm">저장</button>
+        </div>
+      </div>
+    </div>
+    <div id="student-edit-modal" class="hidden">
+      <div class="editor-modal-box" style="width: 85%; max-width: 1400px;">
+        <h3>👦 학생 현황 수정</h3>
+        <p style="text-align:left; color:#666; font-size:0.9rem;">30행까지 입력 가능합니다.</p>
+        <div style="overflow-x:auto; max-height: 60vh; width:100%;">
+            <table class="styled-table" id="student-editor-table"><thead></thead><tbody></tbody></table>
+        </div>
+        <div class="modal-buttons" style="margin-top:20px;">
+          <button onclick="closeStudentStatusEditor()" class="btn-cancel">취소</button>
+          <button onclick="saveStudentStatusData()" class="btn-confirm">저장</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="site-manage-modal" class="hidden">
+      <div class="editor-modal-box" style="width: 90%; max-width: 1400px;">
+        <h3 style="color:#1976D2;" id="site-modal-title">🌐 사이트 및 계정 관리</h3>
+
+        <div style="text-align:left; margin-bottom: 5px; padding-left: 5px;">
+            <span class="material-icons add-btn" onclick="openSiteInputForm()" title="새 사이트 추가" style="font-size: 2.2rem;">add_circle</span>
+        </div>
+
+        <div style="overflow-x:auto;">
+            <table class="styled-table" id="site-admin-table" style="width:100%;">
+                <thead>
+                    <tr>
+                        <th style="width:5%">순서</th>
+                        <th style="width:15%">사이트명</th>
+                        <th style="width:25%">URL</th>
+                        <th style="width:15%">아이디</th>
+                        <th style="width:15%">비밀번호</th>
+                        <th style="width:15%">비고</th>
+                        <th style="width:10%">관리</th>
+                    </tr>
+                </thead>
+                <tbody id="site-admin-tbody"></tbody>
+            </table>
+        </div>
+        <div class="modal-buttons" style="margin-top:20px;">
+          <button onclick="closeSiteManager()" class="btn-cancel">닫기 (메인으로)</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="site-input-modal" class="hidden">
+      <div class="editor-modal-box" style="width: 600px; max-width: 95%;">
+        <h3 style="margin-top:0; color:#1976D2;">📝 사이트 정보 입력</h3>
+        
+        <div style="background:#f9f9f9; padding:20px; border-radius:10px; border:1px solid #ddd; text-align:left;">
+            <input type="hidden" id="site-edit-index"> 
+            
+            <div style="margin-bottom:15px;">
+                <label style="font-weight:bold;">사이트명</label>
+                <input type="text" id="site-input-name" class="full-width" placeholder="사이트 이름">
+            </div>
+
+            <div style="margin-bottom:15px;">
+                <label style="font-weight:bold;">URL (주소)</label>
+                <input type="text" id="site-input-url" class="full-width" placeholder="https://...">
+            </div>
+
+            <div style="display:flex; gap:10px; margin-bottom:15px;">
+                <div style="flex:1;">
+                    <label style="font-weight:bold;">아이디</label>
+                    <input type="text" id="site-input-id" class="full-width">
+                </div>
+                <div style="flex:1;">
+                    <label style="font-weight:bold;">비밀번호</label>
+                    <input type="text" id="site-input-pw" class="full-width">
+                </div>
+            </div>
+
+            <div>
+                <label style="font-weight:bold;">비고</label>
+                <input type="text" id="site-input-note" class="full-width" placeholder="메모할 내용">
+            </div>
+        </div>
+
+        <div class="modal-buttons" style="margin-top: 20px;">
+          <button onclick="closeSiteInputModal()" class="btn-cancel">취소</button>
+          <button onclick="handleSiteSubmit()" class="btn-confirm">저장</button>
+        </div>
+      </div>
+    </div>
+    <div id="daily-edit-modal" class="hidden">
+      <div id="modal-box">
+        <h3 id="daily-edit-title">수정</h3>
+        <input type="hidden" id="daily-edit-type">
+        <input type="hidden" id="daily-edit-old-date">
+        <div style="width:100%; text-align:left;">
+          <label>날짜</label>
+          <input type="date" id="daily-edit-date" class="full-width">
+          <label>내용</label>
+          <input type="text" id="daily-edit-content" class="full-width">
+        </div>
+        <div class="modal-buttons" style="margin-top:20px;">
+          <button onclick="closeDailyEditModal()" class="btn-cancel">취소</button>
+          <button onclick="saveDailyDataChange()" class="btn-confirm">저장</button>
+        </div>
+      </div>
+    </div>
+    <div id="general-input-modal" class="hidden">
+      <div id="modal-box">
+        <h3 id="general-input-title">데이터 추가</h3>
+        <div id="general-input-form" style="width:100%; text-align:left;">
+          </div>
+        <div class="modal-buttons" style="margin-top:20px;">
+          <button onclick="closeGeneralModal()" class="btn-cancel">취소</button>
+          <button onclick="submitGeneralData()" class="btn-confirm">저장</button>
+        </div>
+      </div>
+    </div>
+    <div id="substitute-manage-modal" class="hidden">
+      <div class="editor-modal-box">
+        <h3 style="color:#d32f2f;">🧑‍🏫 [보결] 관리</h3>
+        
+        <div style="text-align:left; margin-bottom: 5px; padding-left: 5px;">
+            <span class="material-icons add-btn" onclick="openSubInputForm()" title="새 보결 추가" style="font-size: 2.2rem;">add_circle</span>
+        </div>
+
+        <div style="overflow-x:auto;">
+            <table class="styled-table" id="substitute-admin-table" style="width:100%;">
+                <thead>
+                    <tr><th>날짜</th><th>학반</th><th>1교시</th><th>2교시</th><th>3교시</th><th>4교시</th><th>5교시</th><th>6교시</th><th>관리</th></tr>
+                </thead>
+                <tbody id="substitute-admin-tbody"></tbody>
+            </table>
+        </div>
+        <div class="modal-buttons" style="margin-top:20px;">
+          <button onclick="closeSubManageModal()" class="btn-cancel">닫기 (메인으로)</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="substitute-input-modal" class="hidden">
+      <div class="editor-modal-box" style="width: 600px; max-width: 95%;">
+        <h3 style="margin-top:0; color:#d32f2f;">📝 보결 내용 입력</h3>
+        
+        <div style="background:#f9f9f9; padding:20px; border-radius:10px; border:1px solid #ddd; text-align:left;">
+            <div style="display:flex; gap:20px; flex-wrap:wrap; margin-bottom:15px;">
+                <div><label>날짜</label><br><input type="date" id="sub-input-date" style="padding:5px;"></div>
+                <div><label>학반</label><br><input type="text" id="sub-input-hakban" style="width:100px; padding:5px;" placeholder="예: 6-1"></div>
+            </div>
+            
+            <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:10px; margin-bottom:10px;">
+                <div><label>1교시</label><input type="text" id="sub-input-p1" class="full-width" placeholder="교사명"></div>
+                <div><label>2교시</label><input type="text" id="sub-input-p2" class="full-width" placeholder="교사명"></div>
+                <div><label>3교시</label><input type="text" id="sub-input-p3" class="full-width" placeholder="교사명"></div>
+                <div><label>4교시</label><input type="text" id="sub-input-p4" class="full-width" placeholder="교사명"></div>
+                <div><label>5교시</label><input type="text" id="sub-input-p5" class="full-width" placeholder="교사명"></div>
+                <div><label>6교시</label><input type="text" id="sub-input-p6" class="full-width" placeholder="교사명"></div>
+            </div>
+            
+            <input type="hidden" id="sub-edit-index"> 
+            <div style="background:#f9f9f9; padding:20px; border-radius:10px; border:1px solid #ddd; text-align:left;">
+                <input type="hidden" id="sub-edit-index"> 
+                <input type="hidden" id="sub-old-date">
+                <input type="hidden" id="sub-old-hakban">
+            </div>
+        </div>
+
+        <div class="modal-buttons" style="margin-top: 20px;">
+          <button onclick="closeSubInputModal()" class="btn-cancel">취소</button>
+          <button onclick="saveSubstituteData()" class="btn-confirm">저장</button>
+        </div>
+      </div>
+    </div>
+    <div id="link-manage-modal" class="hidden">
+      <div class="editor-modal-box">
+        <h3 style="color:#1976D2;">🔗 [각종링크] 관리</h3>
+
+        <div style="text-align:left; margin-bottom: 5px; padding-left: 5px;">
+            <span class="material-icons add-btn" onclick="openLinkInputForm()" title="새 링크 추가" style="font-size: 2.2rem;">add_circle</span>
+        </div>
+
+        <div style="overflow-x:auto;">
+            <table class="styled-table" id="link-admin-table" style="width:100%;">
+                <thead>
+                    <tr><th style="width:10%">순서</th><th style="width:30%">링크명</th><th style="width:35%">URL</th><th style="width:25%">관리</th></tr>
+                </thead>
+                <tbody id="link-admin-tbody"></tbody>
+            </table>
+        </div>
+        <div class="modal-buttons" style="margin-top:20px;">
+          <button onclick="closeLinkManager()" class="btn-cancel">닫기 (메인으로)</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="link-input-modal" class="hidden">
+      <div class="editor-modal-box" style="width: 500px; max-width: 90%;">
+        <h3 style="margin-top:0; color:#1976D2;">📝 링크 정보 입력</h3>
+        
+        <div style="background:#f9f9f9; padding:20px; border-radius:10px; border:1px solid #ddd; text-align:left;">
+            <input type="hidden" id="link-edit-index"> 
+            
+            <label style="font-weight:bold;">링크명</label>
+            <input type="text" id="link-input-name" class="full-width" placeholder="예: 나이스(NEIS)" style="margin-bottom:15px;">
+            
+            <label style="font-weight:bold;">URL (주소)</label>
+            <input type="text" id="link-input-url" class="full-width" placeholder="https://..." style="margin-bottom:5px;">
+        </div>
+
+        <div class="modal-buttons" style="margin-top: 20px;">
+          <button onclick="closeLinkInputModal()" class="btn-cancel">취소</button>
+          <button onclick="handleLinkSubmit()" class="btn-confirm">저장</button>
+        </div>
+      </div>
+    </div>
+    
+    <div id="dept-link-modal" class="hidden">
+      <div class="editor-modal-box" style="width: 90%; max-width: 1200px;">
+        <h3 style="color:#1976D2;" id="dept-modal-title">🔗 부서 자료 관리</h3>
+        
+        <input type="hidden" id="dept-edit-num"> 
+
+        <div style="background:#f0f8ff; padding:15px; border-radius:10px; border:1px solid #b3e5fc; margin-bottom:15px; text-align:left;">
+            <label style="font-weight:bold; color:#0277bd; font-size:0.9rem;">🏷️ 이 부서의 이름 설정</label>
+            <div style="display:flex; gap:10px; margin-top:5px; align-items:center;">
+                <input type="text" id="dept-name-setting" class="full-width" placeholder="예: 교무부" style="margin:0; background:white;">
+                <button onclick="saveDeptNameChange()" class="btn-confirm" style="width:80px; padding:10px 0; background-color:#0288d1;">변경</button>
+            </div>
+        </div>
+
+        <div style="text-align:left; margin-bottom: 5px; padding-left: 5px;">
+            <span class="material-icons add-btn" onclick="openDeptInputForm()" title="새 자료 추가" style="font-size: 2.2rem;">add_circle</span>
+        </div>
+
+        <div style="overflow-x:auto;">
+            <table class="styled-table" style="width:100%;">
+                <thead>
+                    <tr>
+                        <th style="width:10%">순서</th>
+                        <th style="width:30%">자료명</th>
+                        <th style="width:35%">URL</th>
+                        <th style="width:25%">관리</th>
+                    </tr>
+                </thead>
+                <tbody id="dept-link-tbody"></tbody>
+            </table>
+        </div>
+
+        <div class="modal-buttons" style="margin-top:20px;">
+          <button onclick="closeDeptLinkModal()" class="btn-cancel">닫기 (메인으로)</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="dept-input-modal" class="hidden">
+      <div class="editor-modal-box" style="width: 500px; max-width: 90%;">
+        <h3 style="margin-top:0; color:#1976D2;">📝 자료 정보 입력</h3>
+        
+        <div style="background:#f9f9f9; padding:20px; border-radius:10px; border:1px solid #ddd; text-align:left;">
+            <input type="hidden" id="dept-link-index"> 
+            
+            <label style="font-weight:bold;">자료명</label>
+            <input type="text" id="dept-link-name" class="full-width" placeholder="표시할 이름 (예: 주간학습안내)" style="margin-bottom:15px;">
+            
+            <label style="font-weight:bold;">URL (주소)</label>
+            <input type="text" id="dept-link-url" class="full-width" placeholder="https://..." style="margin-bottom:5px;">
+        </div>
+
+        <div class="modal-buttons" style="margin-top: 20px;">
+          <button onclick="closeDeptInputModal()" class="btn-cancel">취소</button>
+          <button onclick="handleDeptLinkSubmit()" class="btn-confirm">저장</button>
+        </div>
+      </div>
+</div>
+
+    <div id="monthly-edit-modal" class="hidden">
+      <div class="editor-modal-box">
+        <h3>📅 [월중행사] 일괄 수정</h3>
+        <div style="display:flex; justify-content:center; gap:10px; margin-bottom:15px;">
+            <button onclick="changeEditMonth(-1)">◀ 이전달</button>
+            <span id="monthly-edit-title" style="font-size:1.2rem; font-weight:bold; align-self:center;">2025년 03월</span>
+            <button onclick="changeEditMonth(1)">다음달 ▶</button>
+        </div>
+        <p style="color:#666; font-size:0.85rem; margin-bottom:5px;">* 내용을 입력하면 자동으로 저장됩니다.</p>
+        <div style="overflow-x:auto; max-height:60vh;">
+            <table class="styled-table" style="min-width:800px;">
+                <thead>
+                    <tr>
+                        <th style="width:15%">날짜</th>
+                        <th style="width:10%">행사</th>
+                        <th style="width:45%">주요활동</th>
+                        <th style="width:10%">담당자</th>
+                        <th style="width:20%">비고</th>
+                    </tr>
+                </thead>
+                <tbody id="monthly-edit-tbody">
+                    </tbody>
+            </table>
+        </div>
+        <div class="modal-buttons" style="margin-top:20px;">
+          <button onclick="closeMonthlyEditModal()" class="btn-cancel">닫기 (자동저장됨)</button>
+          <button onclick="saveMonthlyBulkAction()" class="btn-confirm">일괄 저장 (수동)</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="main-container">
+      <header>
+        <div class="header-left">
+          <img id="header-school-logo" class="header-logo hidden" src="" alt="학교마크">
+          
+          <div class="header-text-group">
+             <h1 id="system-name">로딩 중...</h1>
+             <!-- 아래 코드는 제목 아래 오늘 날짜 나오게 하는 코드 입니다. 현재 주석처리로 안 나타남 -->
+             <!-- <p id="today-date-display">0000년 00월 00일 (요일)</p> -->
+          </div>
+        </div>
+        
+      </header>
+
+      <nav class="tabs">
+        <button class="tab-btn active" onclick="switchTab('tab-daily')">일과운영</button>
+        <button class="tab-btn" onclick="switchTab('tab-monthly')">월중행사</button>
+        <button class="tab-btn" onclick="switchTab('tab-calendar')">월간달력</button>
+        <button class="tab-btn" onclick="switchTab('tab-school')">학교자료</button>
+        <button class="tab-btn" onclick="switchTab('tab-edu')">사이트/계정</button>
+        <button class="tab-btn" onclick="switchTab('tab-user-info')">사용자</button>
+        <button class="tab-btn admin-tab-btn" onclick="switchTab('tab-admin')">관리자</button>
+      </nav>
+
+      <main id="content-area">
+        <section id="tab-daily" class="tab-content active">
+          
+          <div class="top-row">
+            <div class="today-operation card top-item-left">
+              <div class="card-header" style="margin-bottom:10px;">
+                <div style="display:flex; align-items:center; gap:8px;">
+                    <h2>📢 오늘의 일과운영 </h2>
+                    <span id="today-op-simple-date" style="font-size: 0.95rem; color: #7C3AED; font-weight: bold; margin-top: 2px;"></span>
+                </div>
+                
+                <span class="material-icons add-btn" onclick="requestAdminAuth('일과운영')" title="내용 수정">add_circle</span>
+              </div>
+              <div id="today-op-content" class="op-box">데이터 로딩 중...</div>
+            </div>
+
+            <div class="weekly-plan card top-item-right">
+              <div class="card-header">
+                <div style="display:flex; align-items:center; gap:10px;">
+                    <h2>📅 주간 일정</h2>
+                    <span id="current-school-days-badge" 
+                          style="font-weight: bold; color: #1976D2; background: #E3F2FD; padding: 4px 12px; border-radius: 20px; font-size: 0.85rem; display: inline-block;">
+                        오늘까지 수업일수: -일
+                    </span>
+                </div>
+
+                <div class="slide-controls" style="display: flex; gap: 5px;">
+                  <button onclick="moveWeek(-5)" 
+                          style="color: #7C3AED; border: 1px solid #7C3AED; background: white; padding: 5px 12px; border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 0.85rem;">
+                      ◀ 이전
+                  </button>
+                  <button onclick="moveWeek(5)" 
+                          style="color: #7C3AED; border: 1px solid #7C3AED; background: white; padding: 5px 12px; border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 0.85rem;">
+                      다음 ▶
+                  </button>
+                </div>
+              </div>
+              <div id="weekly-slider" class="weekly-grid"></div>
+            </div>
+          </div>
+          
+          <div class="bottom-row" style="display: flex; align-items: stretch;"> <div class="bottom-item-val-50" style="display: flex;"> 
+                  <div class="substitute-section card" style="flex: 1; display: flex; flex-direction: column;">
+                      <div class="card-header">
+                          <h2>🧑‍🏫 반별 보결 현황</h2>
+                          <span class="material-icons add-btn" onclick="requestAdminAuth('보결')" title="보결 관리">add_circle</span>
+                      </div>
+                      <div style="flex: 1; display: flex; flex-direction: column; justify-content: flex-start;">
+                          <table class="styled-table" id="substitute-table" style="height: auto !important;">
+                            <thead>
+                                <tr><th>날짜</th><th>학반</th><th>1교시</th><th>2교시</th><th>3교시</th><th>4교시</th><th>5교시</th><th>6교시</th></tr>
+                            </thead>
+                            <tbody></tbody>
+                          </table>
+                      </div>
+                  </div>
+              </div>
+             
+             <div class="dashboard-links-section card bottom-item-val-23">
+                 <div class="card-header">
+                     <h2>🔗 각종 링크</h2>
+                     <span class="material-icons add-btn" onclick="openEditModal('각종링크')" title="링크 추가/관리">add_circle</span>
+                 </div>
+                 <div id="dashboard-links-container" style="overflow-y:auto; padding: 0 10px;">
+                 </div>
+             </div>
+
+             <div class="card bottom-item-val-27">
+                 <div class="card-header">
+                     <h2>📝 결재라인/위임전결 규정등</h2>
+                     <span class="material-icons add-btn" onclick="requestAdminAuth('결재라인/위임전결')" title="내용 수정">add_circle</span>
+                 </div>
+                 <div id="approval-content" class="op-box">
+                   데이터 로딩 중...
+                 </div>
+             </div>
+          </div> 
+          <div class="extra-row">
+             <div class="card extra-item-70">
+                <div class="card-header">
+                    <h2>🕘 일과 시간표</h2>
+                    <span class="material-icons add-btn" onclick="requestAdminAuth('일과시간표')" title="시간표 수정">add_circle</span>
+                </div>
+                <div style="overflow-x:auto; width:100%;">
+                    <table class="styled-table" id="time-table">
+                      <thead></thead>
+                      <tbody></tbody>
+                    </table>
+                </div>
+              </div>
+                          
+             <div class="other-info-section card extra-item-30">
+                 <div class="card-header">
+                     <h2>📌 기타 안내사항</h2>
+                     <span class="material-icons add-btn" onclick="requestAdminAuth('기타안내사항')" title="내용 수정">add_circle</span>
+                 </div>
+                 <div id="other-info-content" class="op-box">
+                   데이터 로딩 중...
+                 </div>
+             </div>
+          </div>
+
+        </section>
+        
+        <section id="tab-monthly" class="tab-content">
+            <div class="action-bar" style="display: flex; justify-content: space-between; align-items: center;">
+                <div>
+                    <span class="material-icons add-btn-large" onclick="openEditModal('월중행사')" 
+                          style="color: #7C3AED; cursor: pointer; font-size: 2rem; vertical-align: middle;">add_circle</span>
+                    
+                    <span class="material-icons add-btn-large" onclick="downloadMonthlyExcel()" 
+                          style="color: #4CAF50; margin-left: 15px; cursor: pointer; font-size: 2rem; vertical-align: middle;" title="엑셀로 다운로드">file_download</span>
+                    
+                    <span id="monthly-school-days" style="margin-left: 15px; font-weight: bold; color: #1976D2; background: #E3F2FD; padding: 5px 15px; border-radius: 20px; font-size: 0.9rem; vertical-align: middle; display: inline-flex; align-items: center; height: 36px;">
+                        수업일수: 0일
+                    </span>
+                </div>
+
+                <div class="month-nav-controls" style="display: flex; align-items: center; gap: 10px;">
+                    <h3 id="monthly-view-title" style="margin: 0; margin-right: 15px; color: #7C3AED; font-weight: bold;">2026년 01월</h3>
+                    
+                    <button onclick="changeMonthlyViewMonth(-1)" class="btn-nav-small" 
+                            style="color: #7C3AED; border: 1px solid #7C3AED; background: white; padding: 5px 12px; border-radius: 8px; cursor: pointer; font-weight: bold;">◀ 이전달</button>
+                    
+                    <button onclick="goTodayMonthlyView()" class="btn-today-small" 
+                            style="color: white; background: #7C3AED; border: 1px solid #7C3AED; padding: 5px 12px; border-radius: 8px; cursor: pointer; font-weight: bold;">이번달</button>
+                    
+                    <button onclick="changeMonthlyViewMonth(1)" class="btn-nav-small" 
+                            style="color: #7C3AED; border: 1px solid #7C3AED; background: white; padding: 5px 12px; border-radius: 8px; cursor: pointer; font-weight: bold;">다음달 ▶</button>
+                </div>
+            </div>
+
+            <table class="styled-table" id="monthly-table">
+            </table>
+        </section>
+        
+        <section id="tab-calendar" class="tab-content">
+            <div class="calendar-wrapper">
+                <div class="calendar-header" style="display: flex; justify-content: center; align-items: center; gap: 10px;">
+                    <button class="calendar-nav-btn" onclick="changeCalendarMonth(-1)"
+                            style="color: #7C3AED; border: 1px solid #7C3AED; background: white; padding: 5px 12px; border-radius: 8px; cursor: pointer; font-weight: bold;">◀ 이전달</button>
+                    
+                    <h2 id="cal-title" style="margin: 0 20px; color: #7C3AED; font-weight: bold;">0000. 00</h2>
+                    
+                    <button class="calendar-nav-btn" onclick="changeCalendarMonth(1)"
+                            style="color: #7C3AED; border: 1px solid #7C3AED; background: white; padding: 5px 12px; border-radius: 8px; cursor: pointer; font-weight: bold;">다음달 ▶</button>
+                </div>
+                <div id="cal-body" class="calendar-grid"></div>
+            </div>
+        </section>
+
+          <section id="tab-school" class="tab-content">
+            <div class="school-layout">
+                
+                <div class="school-left-panel">
+                    <div class="card" style="height: auto;">
+                        <div class="card-header">
+                            <h2>👦 학생 현황</h2>
+                            <span class="material-icons add-btn" onclick="openEditModal('학생현황')" title="학생현황 수정">add_circle</span>
+                        </div>
+                        <div style="overflow-x:auto;">
+                            <table class="styled-table" id="student-status-table">
+                                <thead></thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="school-dept-grid" class="school-right-panel">
+                    </div>
+                
+            </div>
+          </section>
+
+        <section id="tab-edu" class="tab-content">
+            <div class="card-header" style="justify-content: flex-start; gap: 15px;">
+                <h2>각종 사이트 / 계정</h2>
+                <span class="material-icons add-btn" id="edu-add-btn" onclick="openSiteManager()" style="display:none;">add_circle</span>
+            </div>
+            <table class="styled-table" id="edu-site-table"><thead><tr><th>사이트명</th><th>ID</th><th>PW</th><th>비고</th></tr></thead><tbody></tbody></table>
+        </section>
+        
+        <section id="tab-user-info" class="tab-content">
+            <div class="card user-profile-container">
+                <h2 style="margin-bottom:20px; border-left:5px solid var(--primary-color);">👤 내 정보</h2>
+                
+                <div class="user-info-row">
+                    <span class="user-label">이름(아이디)</span>
+                    <span id="user-profile-name" class="user-value"></span>
+                </div>
+                
+                <div class="user-info-row">
+                    <span class="user-label">보유 권한</span>
+                    <div id="user-profile-perms" style="text-align:right;"></div>
+                </div>
+                
+                <div class="pw-change-box">
+                    <h4 style="margin-top:0;">🔐 비밀번호 변경</h4>
+                    
+                    <input type="password" id="user-new-pw" class="full-width" placeholder="새 비밀번호 입력" style="margin-bottom: 10px;">
+                    
+                    <input type="password" id="user-new-pw-confirm" class="full-width" placeholder="새 비밀번호 확인 (한 번 더 입력)">
+                    
+                    <button class="btn-confirm" onclick="changeUserPassword()" style="width:100%; margin-top:15px;">변경하기</button>
+                </div>
+            </div>
+        </section>
+
+        <section id="tab-admin" class="tab-content">
+           <h2>🔒 관리자 설정</h2>
+           <div class="admin-sub-tabs">
+            <button class="sub-tab-btn active" onclick="switchAdminSubTab('admin-basic')">기본설정</button>
+            <button class="sub-tab-btn" onclick="switchAdminSubTab('admin-holiday')">휴업일</button>
+            <button class="sub-tab-btn" onclick="switchAdminSubTab('admin-event')">행사</button>
+            <button class="sub-tab-btn" onclick="switchAdminSubTab('admin-user')">사용자</button>
+            <button class="sub-tab-btn" onclick="switchAdminSubTab('admin-school-dept')">학교자료</button>
+          </div>
+          <div id="admin-basic" class="admin-sub-content active">
+              <div class="admin-row-layout">
+                <div class="admin-panel card">
+                  <h3>🛠 시스템 설정</h3> <div style="display:flex; flex-direction:column; gap:10px; align-items:center; justify-content:center;">
+                    
+                    <label style="font-weight:bold;">현재 시스템 이름</label>
+                    <input type="text" id="admin-sys-name" placeholder="시스템 이름을 불러오는 중..." style="padding:10px; width:90%; border:1px solid #ccc; border-radius:5px; text-align:center;">
+                    <button onclick="saveSysConfig()" class="btn-confirm" style="width:90%;">이름 수정/저장</button>
+                    
+                    <hr style="width:90%; border:0; border-top:1px solid #eee; margin:15px 0;">
+                    
+                    <label style="font-weight:bold;">학교 마크 등록 (배경 투명 PNG)</label>
+                    <input type="file" id="logo-upload-input" accept="image/png" style="width:90%;">
+                    <button onclick="uploadLogoAction()" class="btn-confirm" style="width:90%; background-color:#2196F3;">마크 업로드</button>
+                    
+                    <div id="admin-logo-preview-area" class="hidden" style="margin-top:10px; text-align:center;">
+                        <p style="font-size:0.8rem; color:#666;">현재 등록된 마크</p>
+                        <img id="admin-logo-preview" src="" style="height:60px; margin-bottom:5px;"><br>
+                        <button onclick="deleteLogoAction()" class="btn-danger" style="padding:5px 10px; font-size:0.8rem;">마크 삭제</button>
+                    </div>
+
+                  </div>
+                </div>
+                <div class="admin-panel card">
+                  <h3>📅 학년도 데이터 관리</h3>
+                  <div style="display:flex; flex-direction:column; gap:10px; align-items:center; justify-content:center;">
+                    <div style="display:flex; gap:5px; width:90%; justify-content:center;">
+                      <select id="admin-year-select" style="padding:8px; flex:1;"></select>
+                      <button class="btn-confirm" onclick="downloadExcelBackup()" style="background-color:#4CAF50; flex:1;">📂 백업</button>
+                    </div>
+                    <button class="btn-danger" onclick="initYearData()" style="width:90%;">초기화(데이터 생성)</button>
+                  </div>
+                  <p class="desc-text" style="margin-top:15px; line-height:1.5;">* 초기화 시 기존 자료가 삭제되고 선택한 년도의 2월 1일 부터 다음해 2월말까지 날짜와 자료가 생성됩니다.<br><b>초기화 전 이전 년도 데이터를 백업해 주세요!</b></p>
+                    <div class="admin-card" style="margin-top: 20px; border-top: 1px solid #eee; padding-top: 15px;">
+                        <h3>🔄 데이터 동기화</h3>
+                        <p style="font-size: 0.9rem; color: #666; margin-bottom: 10px;">
+                            구글 시트에서 직접 자료를 수정한 경우, 아래 버튼을 눌러야 반영됩니다.
+                        </p>
+                        <button class="btn-confirm" onclick="actionRefreshCache()" style="background-color: #2196F3;">
+                            ⚡ 캐시 재생성 (즉시 반영)
+                        </button>
+                        <div style="margin-top: 8px; font-size: 0.8rem; color: #888;">
+                            * 버튼 클릭 후 "완료" 메시지가 뜨면 데이터가 최신화됩니다.<br>
+                            * 속도를 위해 웹에서 저장이 없으면 미리 저장된 자료를 보여주기 때문
+                        </div>
+                    </div>
+                </div>
+                <div class="admin-panel card">
+                  <h3>🔐 관리자 비밀번호 변경</h3>
+                  <div style="display:flex; flex-direction:column; gap:15px; align-items:center; justify-content:center; padding-top:10px;">
+                    
+                    <p style="font-size:0.9rem; color:#666; margin:0; line-height:1.4;">
+                      관리자 모드 접속 시 사용하는<br>비밀번호를 변경합니다.
+                    </p>
+                    
+                    <input type="password" id="admin-new-pw" placeholder="새 비밀번호 입력" style="width:90%; text-align:center;">
+                    
+                    <button onclick="changeAdminPasswordAction()" class="btn-confirm" style="width:90%; background-color:#FF9800; color:white;">
+                      비밀번호 변경
+                    </button>
+
+                  </div>
+                </div>
+      
+              </div>
+              <div class="footer-info" style="text-align: center; margin-top: 30px; padding-top: 15px; border-top: 1px solid #eee; color: #A78BFA; font-size: 0.75rem;">
+                  제작: 색동별샘 &nbsp;|&nbsp; 이메일: mentor2020@naver.com
+              </div>
+          </div>
+          
+          <div id="admin-holiday" class="admin-sub-content">
+            <div class="admin-panel-wide card">
+              <h3>🏖️ 휴업일 관리</h3>
+              
+              <div style="display:flex; justify-content:space-between; align-items:flex-end; margin-bottom:10px;">
+                   <div style="display:flex; align-items:center; gap:8px; padding-left: 5px;">
+                        <span class="material-icons add-btn" onclick="openHolidayInputForm()" title="휴업일 추가" style="font-size: 2.2rem; cursor: pointer;">add_circle</span>
+                        
+                        <button onclick="openVacationModal()" 
+                                style="background-color: #00897B; color: white; border: none; padding: 6px 16px; border-radius: 20px; font-weight: bold; cursor: pointer; box-shadow: 0 2px 4px rgba(0,0,0,0.2); font-size: 0.85rem; transition: background 0.3s;">
+                          방학추가
+                        </button>
+
+                        <span id="school-days-count" style="margin-left:15px; font-weight:bold; color:#1976D2; font-size:1rem; background:#fff; padding:6px 15px; border-radius:20px; border:2px solid #BBDEFB; box-shadow:0 1px 3px rgba(0,0,0,0.1);">
+                          수업일수: 계산중...
+                        </span>
+                    </div>
+
+                  <div class="admin-actions">
+                      <button class="btn-sub" onclick="downloadExcelTemplate('휴업일')">📥 양식 다운로드</button>
+                      <button class="btn-confirm" onclick="triggerExcelUpload('휴업일')">📤 일괄 업로드</button>
+                      <input type="file" id="excel-upload-휴업일" style="display:none;" accept=".xlsx, .xls" onchange="handleExcelFile(this, '휴업일')">
+                  </div>
+              </div>
+
+              <table class="styled-table" id="admin-holiday-table">
+                  <thead>
+                      <tr>
+                          <th style="width:30%">날짜</th>
+                          <th style="width:50%">내용</th>
+                          <th style="width:20%">관리</th>
+                      </tr>
+                  </thead>
+                  <tbody></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div id="holiday-input-modal" class="hidden">
+            <div class="editor-modal-box" style="width: 400px; max-width: 90%;">
+              <h3 style="margin-top:0; color:#d32f2f;">🏖️ 휴업일 설정</h3>
+              
+              <div style="background:#f9f9f9; padding:20px; border-radius:10px; border:1px solid #ddd; text-align:left;">
+                  <label style="font-weight:bold;">날짜</label>
+                  <input type="date" id="holiday-input-date" class="full-width" style="margin-bottom:15px; padding:8px;">
+                  
+                  <label style="font-weight:bold;">내용</label>
+                  <input type="text" id="holiday-input-content" class="full-width" placeholder="예: 개교기념일" style="padding:8px;">
+              </div>
+
+              <div class="modal-buttons" style="margin-top: 20px;">
+                <button onclick="closeHolidayInputModal()" class="btn-cancel">취소</button>
+                <button onclick="saveHolidayData()" class="btn-confirm">저장</button>
+              </div>
+            </div>
+          </div>
+          
+          <div id="admin-event" class="admin-sub-content">
+            <div class="admin-panel-wide card">
+              <h3>🎉 행사 관리</h3>
+              
+              <div style="display:flex; justify-content:space-between; align-items:flex-end; margin-bottom:10px;">
+                  <div style="padding-left: 5px;">
+                      <span class="material-icons add-btn" onclick="openEventInputForm()" title="행사 추가" style="font-size: 2.2rem;">add_circle</span>
+                  </div>
+
+                  <div class="admin-actions">
+                      <button class="btn-sub" onclick="downloadExcelTemplate('행사')">📥 양식 다운로드</button>
+                      <button class="btn-confirm" onclick="triggerExcelUpload('행사')">📤 일괄 업로드</button>
+                      <input type="file" id="excel-upload-행사" style="display:none;" accept=".xlsx, .xls" onchange="handleExcelFile(this, '행사')">
+                  </div>
+              </div>
+
+              <table class="styled-table" id="admin-event-table">
+                  <thead>
+                      <tr>
+                          <th style="width:30%">날짜</th>
+                          <th style="width:50%">내용</th>
+                          <th style="width:20%">관리</th>
+                      </tr>
+                  </thead>
+                  <tbody></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div id="event-input-modal" class="hidden">
+            <div class="editor-modal-box" style="width: 400px; max-width: 90%;">
+              <h3 style="margin-top:0; color:#d32f2f;">🎉 행사 설정</h3>
+              
+              <div style="background:#f9f9f9; padding:20px; border-radius:10px; border:1px solid #ddd; text-align:left;">
+                  <label style="font-weight:bold;">날짜</label>
+                  <input type="date" id="event-input-date" class="full-width" style="margin-bottom:15px; padding:8px;">
+                  
+                  <label style="font-weight:bold;">내용</label>
+                  <input type="text" id="event-input-content" class="full-width" placeholder="예: 운동회, 현장체험학습" style="padding:8px;">
+              </div>
+
+              <div class="modal-buttons" style="margin-top: 20px;">
+                <button onclick="closeEventInputModal()" class="btn-cancel">취소</button>
+                <button onclick="saveEventData()" class="btn-confirm">저장</button>
+              </div>
+            </div>
+          </div>
+          <div id="admin-user" class="admin-sub-content">
+            <div class="admin-panel-wide card">
+              <h3>👥 사용자 관리</h3>
+              
+              <div style="display:flex; justify-content:space-between; align-items:flex-end; margin-bottom:10px;">
+                  <div style="padding-left: 5px; display:flex; align-items:center;">
+                      <span class="material-icons add-btn" onclick="openUserInputForm()" title="사용자 추가" style="font-size: 2.2rem;">add_circle</span>
+                      <span style="font-size:0.85rem; color:#666; margin-left:10px; font-weight:normal; padding-bottom:5px;">
+                          * 사이트/계정 보기는 권한없이 사용자만 추가하면 됨
+                      </span>
+                  </div>
+
+                  <div class="admin-actions">
+                      <button class="btn-sub" onclick="downloadExcelTemplate('사용자')">📥 명단 다운로드</button>
+                      <button class="btn-confirm" onclick="triggerExcelUpload('사용자')" style="background-color: #d32f2f;">📤 일괄 업로드</button>
+                      <input type="file" id="excel-upload-사용자" style="display:none;" accept=".xlsx, .xls" onchange="handleExcelFile(this, '사용자')">
+                  </div>
+              </div>
+
+              <table class="styled-table" id="user-list-table">
+                  <thead>
+                      <tr>
+                          <th style="width:15%; min-width:90px;">이름</th>
+                          <th style="width:15%">비밀번호</th>
+                          <th style="width:55%">권한</th>
+                          <th style="width:15%">관리</th>
+                      </tr>
+                  </thead>
+                  <tbody></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div id="user-input-modal" class="hidden">
+            <div class="editor-modal-box" style="width: 500px; max-width: 90%;">
+              <h3 style="margin-top:0; color:#1976D2;">👤 사용자 정보 입력</h3>
+              
+              <div style="background:#f9f9f9; padding:20px; border-radius:10px; border:1px solid #ddd; text-align:left;">
+                  <input type="hidden" id="user-edit-mode-flag" value="false">
+
+                  <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px; margin-bottom:15px;">
+                      <div>
+                          <label style="font-weight:bold;">이름 (ID)</label>
+                          <input type="text" id="user-input-name" class="full-width" placeholder="이름 입력">
+                      </div>
+                      <div>
+                          <label style="font-weight:bold;">비밀번호</label>
+                          <input type="text" id="user-input-pw" class="full-width" placeholder="비밀번호">
+                      </div>
+                  </div>
+
+                  <label style="font-weight:bold; display:block; margin-bottom:5px;">권한 설정</label>
+                  <div id="user-perm-container" style="background:white; padding:10px; border:1px solid #ccc; border-radius:5px; max-height:150px; overflow-y:auto;">
+                      </div>
+              </div>
+
+              <div class="modal-buttons" style="margin-top: 20px;">
+                <button onclick="closeUserInputModal()" class="btn-cancel">취소</button>
+                <button onclick="saveUserModalData()" class="btn-confirm">저장</button>
+              </div>
+            </div>
+          </div>
+          <div id="admin-school-dept" class="admin-sub-content">
+            <div class="admin-panel-wide card">
+              <h3>📁 학교자료(부서) 관리</h3>
+              
+              <div style="display:flex; align-items:center; margin-bottom:10px; padding-left:5px;">
+                  
+                  <span class="material-icons add-btn" onclick="openSchoolDeptInputForm()" title="부서 추가" style="font-size: 2.2rem;">add_circle</span>
+                  
+                  <div style="text-align:left; font-size:0.85rem; color:#666; margin-left:15px; line-height:1.4;">
+                    * 부서를 추가하면 해당 이름의 시트(탭)가 자동 생성됩니다.<br>
+                    * 삭제 시 <b style="color:#d32f2f;">시트도 함께 삭제</b>되니 주의하세요. * 정렬순서 변경 시 '학교자료' 페이지도 바뀜
+                  </div>
+
+              </div>
+
+              <table class="styled-table" id="admin-school-dept-table">
+                  <thead>
+                      <tr>
+                          <th style="width:10%">순서</th>
+                          <th style="width:60%">부서명 (시트명)</th>
+                          <th style="width:30%">관리</th>
+                      </tr>
+                  </thead>
+                  <tbody id="admin-school-dept-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+          <div id="school-dept-input-modal" class="hidden" style="z-index: 12000;">
+              <div class="editor-modal-box" style="width: 400px; max-width: 95%;">
+                <h3 style="margin-top:0; color:#1976D2;">📁 부서 정보 입력</h3>
+                
+                <div style="background:#f9f9f9; padding:20px; border-radius:10px; border:1px solid #ddd; text-align:left;">
+                    <input type="hidden" id="school-dept-edit-mode" value="false"> 
+                    <input type="hidden" id="school-dept-old-name"> 
+                    
+                    <label style="font-weight:bold;">부서명</label>
+                    <input type="text" id="school-dept-input-name" class="full-width" placeholder="예: 교무부" style="padding:8px; margin-top:5px; width: 100%;">
+                    
+                    <p style="font-size:0.8rem; color:#d32f2f; margin-top:5px;">
+                      * 저장 시 동일한 이름의 시트가 생성/수정됩니다.
+                    </p>
+                </div>
+
+                <div class="modal-buttons" style="margin-top: 20px;">
+                  <button onclick="closeSchoolDeptInputModal()" class="btn-cancel">취소</button>
+                  <button onclick="saveSchoolDeptData()" class="btn-confirm">저장</button>
+                </div>
+              </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+    <?!= include('javascript'); ?>
+    <div id="link-insert-modal" class="hidden">
+      <div class="custom-alert-box" style="width: 90%; max-width: 400px;">
+        <div class="alert-icon" style="color:#1976D2; font-size:2.5rem;">🔗</div>
+        <h3 style="margin-top:0; color:#333;">링크 삽입</h3>
+        <p style="color:#666; font-size:0.9rem; margin-bottom:15px;">연결할 웹사이트 주소(URL)를 입력하세요.</p>
+        
+        <input type="text" id="link-insert-input" class="full-width" placeholder="https://" 
+               onkeydown="if(event.key==='Enter') confirmLinkInsert()">
+        
+        <div class="modal-buttons" style="margin-top:20px;">
+          <button onclick="closeLinkInsertModal()" class="btn-cancel">취소</button>
+          <button onclick="confirmLinkInsert()" class="btn-confirm">삽입하기</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="toast-container">
+      <div class="toast-content">
+        <div class="toast-icon">✅</div> <div class="toast-message" id="toast-msg">처리 완료!</div>
+      </div>
+      <div class="toast-progress-bg">
+        <div class="toast-progress-bar" id="toast-progress-bar"></div>
+      </div>
+    </div>
+
+    <div id="day-detail-modal" class="hidden" style="position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(0,0,0,0.5); display:flex; justify-content:center; align-items:center; z-index:15000; backdrop-filter:blur(2px);">
+        <div id="day-detail-modal-box" class="editor-modal-box" style="background:white; border-radius:20px; position:relative;">
+            <span class="modal-close-x" onclick="closeDayDetailModal()">×</span>
+            <h2 id="detail-title" style="color:var(--primary-color); border-left:5px solid var(--accent-color); padding-left:10px; margin-bottom:20px;">📅 날짜 상세 정보</h2>
+            
+            <div id="detail-content-area">
+                </div>
+            
+            <div style="margin-top:20px;">
+                <button class="btn-confirm" onclick="closeDayDetailModal()">닫기</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="vacation-modal" class="hidden">
+      <div class="editor-modal-box" style="width: 400px; max-width: 90%;">
+        <h3 style="margin-top:0; color:#00897B;">🏖️ 방학 기간 추가</h3>
+        
+        <div style="background:#f9f9f9; padding:20px; border-radius:10px; border:1px solid #ddd; text-align:left;">
+            
+            <label style="font-weight:bold; display:block; margin-bottom:5px;">방학 명칭</label>
+            <input type="text" id="vac-name" class="full-width" placeholder="예) 여름 방학" style="margin-bottom:15px; padding:8px; width:95%;">
+
+            <label style="font-weight:bold; display:block; margin-bottom:5px;">시작일</label>
+            <input type="date" id="vac-start" class="full-width" style="margin-bottom:15px; padding:8px; width:95%;">
+
+            <label style="font-weight:bold; display:block; margin-bottom:5px;">종료일</label>
+            <input type="date" id="vac-end" class="full-width" style="margin-bottom:5px; padding:8px; width:95%;">
+            
+            <p style="font-size:0.8rem; color:#d32f2f; margin-top:10px;">
+                * 기간 내 '빈 날짜'에만 입력됩니다.<br>
+                * 이미 휴업일이 있는 날은 건너뜁니다.
+            </p>
+        </div>
+
+        <div class="modal-buttons" style="margin-top: 20px;">
+          <button onclick="closeVacationModal()" class="btn-cancel">취소</button>
+          <button onclick="saveVacation()" class="btn-confirm" style="background-color:#00897B;">저장</button>
+        </div>
+      </div>
+    </div>
+    <div id="modal-overlay" class="hidden" style="z-index: 15000 !important;">
+      <div id="modal-box">
+        <h3 id="modal-title">로그인</h3>
+        <div id="modal-content">
+          <input type="text" id="input-id" placeholder="아이디 (이름)">
+          <input type="password" id="input-pw" placeholder="비밀번호">
+          <input type="hidden" id="modal-action-type">
+        </div>
+        <div class="modal-buttons">
+          <button onclick="closeModal()" class="btn-cancel">취소</button>
+          <button onclick="confirmModal()" class="btn-confirm">확인</button>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>
