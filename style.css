@@ -887,3 +887,14 @@
     width: 80% !important;         /* 화면 너비의 90% 사용 */
     max-width: 1000px !important;  /* 최대 1200px까지 늘어남 (기존 대비 2배 이상 확대) */
 }
+
+/* [추가] 일과 시간표 에디터: 임의 크기 조절 금지 & 디자인 다듬기 */
+  #timetable-editor-table textarea {
+      resize: none !important;      /* 마우스로 크기 조절하는 핸들 제거 */
+      overflow: hidden !important;  /* 내용이 넘쳐도 스크롤바 생기지 않게 함 */
+      min-height: 40px;             /* 최소 높이 설정 (너무 납작해지지 않도록) */
+      padding: 8px 5px;             /* 안쪽 여백 */
+      line-height: 1.4;             /* 줄 간격 */
+      box-sizing: border-box;       /* 테두리 포함 크기 계산 */
+      vertical-align: middle;       /* 셀 중앙 정렬 */
+  }
